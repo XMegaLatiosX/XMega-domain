@@ -21,6 +21,7 @@ import MusicProvider from './music/MusicProvider'
 import MusicDock from './music/MusicDock'
 import BeatProvider from './music/BeatProvider'
 import SiteBeat from './components/site-beat'
+import MotionNotice from './components/motion-notice'
 
 function App() {
 
@@ -61,6 +62,7 @@ function App() {
         </Routes>
         <SiteBeat/>
         <MusicDock/>
+        <MotionNotice/>
         </MusicProvider>
       </BeatProvider>
     </BrowserRouter>
