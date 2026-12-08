@@ -68,7 +68,7 @@ function Content_input_div({id, project_id, content_value, on_delete, on_change}
 
     }
     
-    // picks a picture, sends it to the project_media bucket right away and adds an <img> with its public link at the end of the embed code
+    // picks a picture or a video, sends it to the project_media bucket right away and adds an <img> / <video> with its public link at the end of the embed code
     const add_embed_image = async (e) => {
         const file = e.target.files[0]
         e.target.value = ""
@@ -85,7 +85,10 @@ function Content_input_div({id, project_id, content_value, on_delete, on_change}
             return
         }
         const { data } = supabase.storage.from("project_media").getPublicUrl(path)
-        const tag = `<img src="${data.publicUrl}" alt="">`
+        const is_video = (file.type || "").startsWith("video/")
+        const tag = is_video
+            ? `<video src="${data.publicUrl}" controls playsinline preload="metadata" style="width:100%;max-width:100%"></video>`
+            : `<img src="${data.publicUrl}" alt="">`
         update_content(embed ? `${embed}\n${tag}` : tag, "embed")
     }
 
@@ -122,8 +125,8 @@ function Content_input_div({id, project_id, content_value, on_delete, on_change}
                 return (
                     <div className="relative flex-1 min-w-0 flex flex-col gap-2">
                         <label className="h-7 w-fit px-2 flex items-center gap-2 whitespace-nowrap text-sm border rounded-sm border-cyan-600 bg-gray-950 hover:border-[rgb(83,91,243)] transition-all duration-300 cursor-pointer">
-                            <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={add_embed_image}/>
-                            {uploading ? "uploading..." : "+ add image to the embed"}
+                            <input type="file" accept="image/*,video/*" className="hidden" disabled={uploading} onChange={add_embed_image}/>
+                            {uploading ? "uploading..." : "+ add image or video to the embed"}
                             {upload_error && <span className="text-amber-300 text-xs">failed: {upload_error}</span>}
                         </label>
                         <textarea ref={embed_area} placeholder="Embed code..." id={id} onChange={(e) => update_content(e.target.value, "embed")} value={embed ?? ""} className="p-0.5 pl-2 w-full h-40 min-h-24 resize-y bg-gray-950 border border-cyan-600 rounded-sm"/>
