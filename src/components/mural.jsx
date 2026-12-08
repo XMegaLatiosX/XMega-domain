@@ -110,8 +110,10 @@ export default function Mural() {
                                     <span className="text-[10px]">◆</span>
                                     <span className="h-px flex-1 bg-gradient-to-l from-transparent to-cyan-800" />
                                 </div>
-                                <Avatar src={picture_of(entry.user_id)} nick={entry.nick} color={color_of(entry)} size={44} className="mx-auto mb-2" />
-                                <p className="nick-glow pixel-font text-2xl break-words" style={{ color: color_of(entry) }}>{entry.nick}</p>
+                                <div className="flex items-center justify-center gap-3 min-w-0">
+                                    <Avatar src={picture_of(entry.user_id)} nick={entry.nick} color={color_of(entry)} size={40} />
+                                    <p className="nick-glow pixel-font text-xl sm:text-2xl min-w-0 truncate" title={entry.nick} style={{ color: color_of(entry) }}>{entry.nick}</p>
+                                </div>
                                 <p className="mt-2 text-lg leading-relaxed text-cyan-50 whitespace-pre-wrap break-words px-2" style={serif}>{entry.body}</p>
                                 <p className="mt-2 text-[11px] text-cyan-800">{when(entry.created_at)}</p>
                                 {admin && <button type="button" onClick={() => remove(entry.id)} onBlur={() => set_sure(null)} className={`mt-1 h-6 px-2 text-[11px] border cursor-pointer ${sure === entry.id ? "border-red-500 text-red-300 bg-red-950" : "border-red-900 text-red-500 hover:bg-red-950"}`}>{sure === entry.id ? "sure?" : "delete (admin)"}</button>}
