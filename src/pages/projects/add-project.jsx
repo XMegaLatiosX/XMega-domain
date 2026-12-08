@@ -387,7 +387,8 @@ function AddProject() {
                 .map(c=> `${c.id}`)
             ])
             // pictures put inside text / embed code are used too: keep every file whose link is still in the code
-            const written_code = content_list.filter(c => c.type === "text" || c.type === "embed").map(c => c.value || "").join("\n")
+            // and every file whose link is still in ANY block (image / video / audio too): block ids change each time the project is opened, so the id alone is not enough
+            const written_code = [...content_list.map(c => c.value || ""), ...formated_content.map(c => c.value || "")].join("\n")
 
             console.log("deletação:");
             
