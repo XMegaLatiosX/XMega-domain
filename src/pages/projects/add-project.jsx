@@ -159,6 +159,10 @@ function AddProject() {
     const [description, set_description] = useState("")
     const [status, set_status] = useState("")
     const [content_list, set_content_list] = useState([])
+    // the cover of the project on the projects page: a picture sent right away to the project's folder (empty = the page picks one itself)
+    const [thumbnail, set_thumbnail] = useState("")
+    const [thumb_uploading, set_thumb_uploading] = useState(false)
+    const [thumb_error, set_thumb_error] = useState("")
     // one id for the whole editing session, so pictures sent to the embed block go to the project's own folder before it is saved
     const new_project_id = useRef(v4())
 
@@ -209,6 +213,7 @@ function AddProject() {
             set_status(project_data.status)
             set_title(project_data.title)
             set_description(project_data.description)
+            set_thumbnail(project_data.thumbnail || "")
             const loaded_content = project_data.content.map((c, value) => ({
                 id: crypto.randomUUID(), ...c
             }))
@@ -220,6 +225,24 @@ function AddProject() {
         if(old_project_id) load_post() 
         else add_content_block()
     }, [])
+
+    async function pick_thumbnail(e) {
+        const file = e.target.files?.[0]
+        e.target.value = ""
+        if (!file) return
+        set_thumb_uploading(true)
+        set_thumb_error("")
+        const ext = (file.name.split(".").pop() || "png").toLowerCase()
+        const path = `${old_project_id ?? new_project_id.current}/thumbnail-${Date.now()}.${ext}` // a new name every time, so a replaced cover is not served from the cache
+        const { error } = await supabase.storage.from("project_media").upload(path, file, { contentType: file.type || undefined, cacheControl: "31536000" })
+        set_thumb_uploading(false)
+        if (error) {
+            console.error(error)
+            set_thumb_error(error.message)
+            return
+        }
+        set_thumbnail(supabase.storage.from("project_media").getPublicUrl(path).data.publicUrl)
+    }
 
     async function handle_submit(e) {
         e.preventDefault()
@@ -284,19 +307,24 @@ function AddProject() {
 
 
         if (editing) {
-            const {data, error: project_submit_error} = await supabase
+            const row = {
+                id: old_project_id,
+                title: title_input,
+                url_title: url_title,
+                description: description_input,
+                status: status,
+                content: formated_content,
+                thumbnail: thumbnail || null
+            }
+            let {data, error: project_submit_error} = await supabase
             .from("projects")
-            .update([
-                {
-                    id: old_project_id,
-                    title: title_input,
-                    url_title: url_title,
-                    description: description_input,
-                    status: status,
-                    content: formated_content
-                }
-            ])
+            .update([row])
             .eq("id", old_project_id)
+            if (project_submit_error && /thumbnail/i.test(project_submit_error.message)) {
+                // supabase/projects-thumbnail.sql was not run yet: save without the cover
+                delete row.thumbnail
+                ;({data, error: project_submit_error} = await supabase.from("projects").update([row]).eq("id", old_project_id))
+            }
             if (project_submit_error) {
                 console.error(project_submit_error);
                 return
@@ -317,18 +345,23 @@ function AddProject() {
             
 
         }else {
-            const {data, error: project_submit_error} = await supabase
+            const row = {
+                id: project_id,
+                title: title_input,
+                url_title: url_title,
+                description: description_input,
+                status: status,
+                content: formated_content,
+                thumbnail: thumbnail || null
+            }
+            let {data, error: project_submit_error} = await supabase
             .from("projects")
-            .insert([
-                {
-                    id: project_id,
-                    title: title_input,
-                    url_title: url_title,
-                    description: description_input,
-                    status: status,
-                    content: formated_content
-                }
-            ])
+            .insert([row])
+            if (project_submit_error && /thumbnail/i.test(project_submit_error.message)) {
+                // supabase/projects-thumbnail.sql was not run yet: save without the cover
+                delete row.thumbnail
+                ;({data, error: project_submit_error} = await supabase.from("projects").insert([row]))
+            }
             if (project_submit_error) {
                 console.error(project_submit_error);
                 return
@@ -366,7 +399,7 @@ function AddProject() {
             .remove(
                 files.filter(file => {
                     const id = file.name.split(".")[0];
-                    return !used_files_id.has(id) && !written_code.includes(`/${project_id}/${file.name}`);
+                    return !used_files_id.has(id) && !written_code.includes(`/${project_id}/${file.name}`) && !thumbnail.includes(`/${project_id}/${file.name}`);
                 })
                 .map(file => `${project_id}/${file.name}`)
             )
@@ -427,6 +460,24 @@ function AddProject() {
                         </div>
 
                         <textarea type="text" id="description_input" className="p-0.5 pl-2 min-h-32 bg-gray-950 border border-cyan-600 mb-4 rounded-sm" placeholder="Description" value={description} onChange={(e) => set_description(e.target.value)}/>
+
+                        <div className="flex flex-col sm:flex-row gap-3 sm:items-center mb-6">
+                            <div className="relative w-48 aspect-video shrink-0 border border-cyan-600 rounded-sm bg-gray-950 overflow-hidden flex items-center justify-center text-xs text-cyan-700 text-center">
+                                {thumbnail ? <img src={thumbnail} alt="thumbnail" className="absolute inset-0 w-full h-full object-cover"/> : <span className="px-2">no thumbnail yet</span>}
+                            </div>
+                            <div className="flex flex-col gap-1.5 text-sm">
+                                <span className="text-cyan-600 font-semibold">Thumbnail</span>
+                                <span className="text-cyan-700 text-xs">the cover on the projects page (16:9 looks best). Without one, the first image of the project is used.</span>
+                                <div className="flex gap-2 items-center">
+                                    <label className="h-8 px-3 flex items-center border border-cyan-600 rounded-sm bg-gray-950 text-cyan-500 cursor-pointer hover:border-[rgb(83,91,243)]">
+                                        {thumb_uploading ? "uploading..." : thumbnail ? "change image" : "choose image"}
+                                        <input type="file" accept="image/*" onChange={pick_thumbnail} disabled={thumb_uploading} className="hidden"/>
+                                    </label>
+                                    {thumbnail && <button type="button" onClick={() => set_thumbnail("")} className="h-8 px-3 border border-red-900 rounded-sm text-red-400 hover:bg-red-950 cursor-pointer">remove</button>}
+                                </div>
+                                {thumb_error && <span className="text-red-400 text-xs">{thumb_error}</span>}
+                            </div>
+                        </div>
 
                         {
                             content_list.map((content) => {

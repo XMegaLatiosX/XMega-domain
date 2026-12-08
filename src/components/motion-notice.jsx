@@ -19,8 +19,10 @@ function useReducedMotion() {
     return reduced
 }
 
-// Runs a tiny animation off screen and checks that its clock moves. Only counts when the tab is visible, and only after two misses in a row,
-// so a busy moment is not taken for "animations are off".
+// Runs a tiny animation off screen and checks that its clock moves. Only counts when the tab is visible AND in front (a window that is covered
+// or not focused stops animating by itself, and that is not the visitor's setting), and only after two misses in a row, so a busy moment is not
+// taken for "animations are off". It checks again whenever the window comes back to the front.
+const ready = () => !document.hidden && document.hasFocus()
 function useAnimationStuck() {
     const [stuck, set_stuck] = useState(false)
     useEffect(() => {
@@ -28,7 +30,7 @@ function useAnimationStuck() {
         let timer = 0
         let probe = null
         const run = () => {
-            if (document.hidden) return
+            if (!ready()) return
             if (!probe) {
                 probe = document.createElement("div")
                 probe.setAttribute("aria-hidden", "true")
@@ -41,7 +43,7 @@ function useAnimationStuck() {
             timer = window.setTimeout(() => {
                 const moved = Number(animation.currentTime) - Number(first)
                 animation.cancel()
-                if (document.hidden) return
+                if (!ready()) { misses = 0; return }
                 misses = moved >= 150 ? 0 : misses + 1
                 if (misses >= 2) set_stuck(true)
                 else if (misses === 0) set_stuck(false)
@@ -49,12 +51,14 @@ function useAnimationStuck() {
             }, 700)
         }
         const start = window.setTimeout(run, 1500)
-        const on_visible = () => { if (!document.hidden) { misses = 0; window.clearTimeout(timer); run() } }
+        const on_visible = () => { if (ready()) { misses = 0; window.clearTimeout(timer); run() } }
         document.addEventListener("visibilitychange", on_visible)
+        window.addEventListener("focus", on_visible)
         return () => {
             window.clearTimeout(start)
             window.clearTimeout(timer)
             document.removeEventListener("visibilitychange", on_visible)
+            window.removeEventListener("focus", on_visible)
             probe?.remove()
         }
     }, [])

@@ -3,10 +3,12 @@ import { supabase } from "../lib/supabase"
 import { useIsAdmin } from "../lib/admin"
 import { load_entries, delete_entry, post_entry, post_entry_as_account, account_info, visitor_color, MAX_BODY, NICK_MIN, NICK_MAX } from "../lib/mural"
 import { color_for, is_color } from "../lib/nick-color"
+import { useAvatars } from "../lib/avatars"
+import Avatar from "./avatar"
 
 // The guestbook of the mural page: write a nickname and a message and they stay here, newest first. Only people who write are kept.
 // Logged-in visitors write with their profile nickname and colour; the others type a nickname (remembered in this browser, the same
-// one the live chat uses). A later step: show the profile picture next to the nickname when the person is logged in (here and in the chat).
+// one the live chat uses). Logged-in writers show their profile picture above the nickname; the others show their initial in their colour.
 const NICK_KEY = "xm_nick"
 const ERRORS = { anon_off: "writing is not available right now", too_fast: "you wrote a moment ago, wait a minute", failed: "could not send, try again" }
 const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
@@ -27,6 +29,7 @@ export default function Mural() {
     const [sending, set_sending] = useState(false)
     const [done, set_done] = useState(false)
     const admin = useIsAdmin()
+    const picture_of = useAvatars(entries)
     const [sure, set_sure] = useState(null) // id of the entry whose delete button was pressed once (the second press deletes)
     const [fresh, set_fresh] = useState(null) // the entry just written: it arrives with a glow
 
@@ -107,6 +110,7 @@ export default function Mural() {
                                     <span className="text-[10px]">◆</span>
                                     <span className="h-px flex-1 bg-gradient-to-l from-transparent to-cyan-800" />
                                 </div>
+                                <Avatar src={picture_of(entry.user_id)} nick={entry.nick} color={color_of(entry)} size={44} className="mx-auto mb-2" />
                                 <p className="nick-glow pixel-font text-2xl break-words" style={{ color: color_of(entry) }}>{entry.nick}</p>
                                 <p className="mt-2 text-lg leading-relaxed text-cyan-50 whitespace-pre-wrap break-words px-2" style={serif}>{entry.body}</p>
                                 <p className="mt-2 text-[11px] text-cyan-800">{when(entry.created_at)}</p>

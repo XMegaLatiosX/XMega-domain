@@ -10,9 +10,9 @@ const KEPT = 50 // how many the page keeps in memory; the screen shows the last 
 const TABLE = "chat_messages"
 
 export async function load_recent() {
-    let { data, error } = await client.from(TABLE).select("id,nick,color,body,created_at").order("created_at", { ascending: false }).limit(KEPT)
+    let { data, error } = await client.from(TABLE).select("id,user_id,nick,color,body,created_at").order("created_at", { ascending: false }).limit(KEPT)
     if (error) { // supabase/colors.sql was not run yet: the colour column does not exist, so read without it
-        ;({ data, error } = await client.from(TABLE).select("id,nick,body,created_at").order("created_at", { ascending: false }).limit(KEPT))
+        ;({ data, error } = await client.from(TABLE).select("id,user_id,nick,body,created_at").order("created_at", { ascending: false }).limit(KEPT))
     }
     if (error) throw error
     return data.reverse()

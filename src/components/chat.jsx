@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase"
 import { useIsAdmin } from "../lib/admin"
 import { load_recent, subscribe_messages, delete_message, post_message, post_as_account, account_info, visitor_color, keep_recent, MAX_BODY, NICK_MIN, NICK_MAX, COOLDOWN_MS } from "../lib/chat"
 import { color_for, is_color } from "../lib/nick-color"
+import { useAvatars } from "../lib/avatars"
+import Avatar from "./avatar"
 
 // The live chat: a small live wall on the home page (it keeps only the last messages; the mural page is a different thing, see pages/mural.jsx), laid out like a game chat ("Nick: message", every nick in its own colour).
 //   wide screens: a panel on the right, vertically centered, see-through, and it can be folded into the bubble
@@ -52,6 +54,7 @@ export default function Chat({ shifted = false }) {
     const prank = useRef(read(PRANK_KEY) === "1" ? 2 : 0) // 0 = not yet, 1 = dodged up, 2 = over
     const [dodged, set_dodged] = useState(false)
     const admin = useIsAdmin()
+    const picture_of = useAvatars(messages)
     const [sure, set_sure] = useState(null) // id of the message whose delete button was pressed once (the second press deletes)
 
     useEffect(() => {
@@ -141,7 +144,7 @@ export default function Chat({ shifted = false }) {
         <button type="button" onClick={toggle} aria-label="open the chat" data-music-ui
             className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 h-9 max-w-[min(20rem,calc(100vw-9rem))] px-3 flex items-center gap-2 border border-cyan-800 bg-black/70 backdrop-blur-sm text-cyan-200 pixel-font text-[11px] cursor-pointer hover:bg-cyan-950">
             <span className="text-cyan-400">Chat</span>
-            {last ? <span className="truncate"><span className="nick-glow" style={{ color: color_of(last) }}>{last.nick}</span><span className="text-cyan-100/80">: {last.body}</span></span> : <span className="truncate text-cyan-100/80">say something</span>}
+            {last ? <span className="truncate"><Avatar src={picture_of(last.user_id)} nick={last.nick} color={color_of(last)} size={12} className="mr-1 align-text-bottom" /><span className="nick-glow" style={{ color: color_of(last) }}>{last.nick}</span><span className="text-cyan-100/80">: {last.body}</span></span> : <span className="truncate text-cyan-100/80">say something</span>}
         </button>
     )
 
@@ -160,7 +163,7 @@ export default function Chat({ shifted = false }) {
                 {shown.map((message) => (
                     <p key={message.id} className="break-words">
                         {admin && <button type="button" onClick={() => remove(message.id)} onBlur={() => set_sure(null)} title="delete this message (admin)" className={`mr-1 w-6 inline-block text-center border cursor-pointer align-baseline ${sure === message.id ? "border-red-500 text-red-300 bg-red-950" : "border-red-900 text-red-500 hover:bg-red-950"}`}>{sure === message.id ? "ok?" : "x"}</button>}
-                        <span className="nick-glow" style={{ color: color_of(message) }}>{message.nick}</span><span className="text-cyan-100">: {message.body}</span>
+                        <Avatar src={picture_of(message.user_id)} nick={message.nick} color={color_of(message)} size={14} className="mr-1 align-text-bottom" /><span className="nick-glow" style={{ color: color_of(message) }}>{message.nick}</span><span className="text-cyan-100">: {message.body}</span>
                     </p>
                 ))}
             </div>
